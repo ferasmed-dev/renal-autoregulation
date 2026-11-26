@@ -258,3 +258,15 @@ details.advanced summary { cursor: pointer; font-size: .85rem; font-weight: 600;
 .stage-chip.k-0 { background: var(--g1); } .stage-chip.k-1 { background: var(--g3a); } .stage-chip.k-2 { background: var(--g3b); } .stage-chip.k-3 { background: var(--g5); }
 .glom-host .glyph-x { stroke: var(--g4); stroke-width: 3; stroke-linecap: round; }
 .glom-host .lbl-blocked { fill: var(--g4); font-weight: 700; font-size: 11.5px; }
+
+/* ---- Simulario theme: colours and logo only ---- */
+:root { --sim-accent: #4B3FE0; --bg: #F5F6FB; --surface: #FFFFFF; --surface-2: #EEF0F7; --border: #E1E3EE; --text: #12142B; --text-2: #5A5F7A; --muted: #7A7F99; --accent: #4B3FE0; --accent-ink: #FFFFFF; --model-bg: #ECEAFE; --model-ink: #3127B8; }
+@media (prefers-color-scheme: dark) {
+  :root { --sim-accent: #6A60F5; --bg: #0E1024; --surface: #181B33; --surface-2: #20243F; --border: #2A2E4A; --text: #F2F3FA; --text-2: #A9ADC8; --muted: #8A8FAD; --accent: #6A60F5; --accent-ink: #FFFFFF; --model-bg: #231E58; --model-ink: #A59EFF; }
+}
+.lang .btn[aria-pressed="true"] { background: var(--sim-accent); color: #fff; }
+.btn.preset[aria-pressed="true"] { background: var(--sim-accent); color: #fff; border-color: var(--sim-accent); }
+.sim-brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; margin: 0 0 6px; }
+.sim-brand svg { display: block; flex: none; }
+.sim-brand b { font: 700 18px/1 "Space Grotesk", "Segoe UI", system-ui, sans-serif; letter-spacing: -.03em; }
+h1 { font-family: "Space Grotesk", "Segoe UI", system-ui, -apple-system, sans-serif; letter-spacing: -.02em; }
