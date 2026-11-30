@@ -197,3 +197,8 @@ node --test                      # run the tests (Node ≥ 18), or: npm test
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
+
+## Changes (November 2026)
+
+- Playback runs at half the previous speed so each step can be followed.
+- The evolution-over-time charts (untreated vs treated curves) were removed. The page's own disease information now sits in their place.
