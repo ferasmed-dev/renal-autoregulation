@@ -58,7 +58,7 @@ function applyStaticText() {
 }
 
 // ---------------------------------------------------------------- state
-const ui = { speed: 6, horizonDays: 21, showCf: true };
+const ui = { speed: 3, horizonDays: 21, showCf: true };
 let params = { ...M.DEFAULTS };
 let state, cfState, hist, cfHist, khist, cfKhist, playing = false, drugsEver = false;
 let activePreset = null, pendingEvents = [], prev = null, logEntries = [];
@@ -504,52 +504,23 @@ function renderIndices(s) {
 
 // ---------------------------------------------------------------- charts
 let charts = null;
-const hoverAll = (src) => (t) => Object.entries(charts).forEach(([k, c]) => { if ((k === 'curve') === (src === 'curve')) c.setHover(t); });
+const hoverAll = () => (t) => Object.values(charts).forEach((c) => c.setHover(t));
 function setupCharts() {
-  const time = {
-    onHover: hoverAll('time'),
-    labels: () => ({ x: T('x.days'), noTx: T('hover.noTx') }),
-    hoverX: (d) => T('hover.day', { v: nf(d, 1) }),
-    xTicks: (span) => (span <= 7 ? 1 : span <= 21 ? 3 : 5),
-  };
   const defs = {
     curve: ['c-curve', { title: T('c.curve'), unit: '%', xMin: 40, yMax: 130, onHover: hoverAll('curve'),
       labels: () => ({ x: T('curve.x'), noTx: T('hover.noTx') }), hoverX: (m) => `${T('name.MAP')} ${nf(m)}`, xTicks: () => 20,
       xBands: [{ from: 80, to: 180, label: () => T('curve.range'), cls: 'b-range' }],
       xRefs: [{ x: 65, label: () => T('curve.icu'), cls: 'icu' }, { x: () => params.MAP, label: () => T('curve.now'), cls: 'now', top: true }],
       fmt: (v) => `${nf(v)} %`, tickFmt: (v) => nf(v) }],
-    map: ['c-map', { ...time, title: T('c.map'), unit: 'mmHg', yMin: 30, yMax: 150, fmt: (v) => `${nf(v)} mmHg`,
-      refs: [{ y: 80, label: () => T('ref.lla') }, { y: 65, label: () => T('curve.icu'), cls: 'icu' }] }],
-    gfr: ['c-gfr', { ...time, title: T('c.gfr'), unit: 'mL/min', yMax: 140, fmt: (v) => `${nf(v)} mL/min`, refs: [{ y: 125, label: () => T('ref.healthy') }] }],
-    cr: ['c-cr', { ...time, title: T('c.cr'), unit: 'mg/dL', yMax: (m) => Math.max(3, Math.ceil(m + 0.5)), fmt: (v) => `${nf(v, 2)} mg/dL`, tickFmt: (v) => nf(v, v < 10 && v % 1 ? 1 : 0) }],
-    uo: ['c-uo', { ...time, title: T('c.uo'), unit: 'mL/kg/h', yMax: (m) => Math.max(1.6, Math.ceil(m * 5) / 5), fmt: (v) => `${nf(v, 2)} mL/kg/h`,
-      tickFmt: (v) => nf(v, 1), bands: [{ from: 0, to: 0.5, label: '', cls: 'b-oligo' }], refs: [{ y: 0.5, label: () => T('ref.oligo') }, { y: 0.3, label: () => T('ref.03') }] }],
-    fena: ['c-fena', { ...time, title: T('c.fena'), unit: '%', yMax: (m) => Math.max(3, Math.ceil(m)), fmt: (v) => `${nf(v, 2)} %`, tickFmt: (v) => nf(v, v % 1 ? 1 : 0), refs: [{ y: 1, label: () => T('ref.fena') }] }],
-    inj: ['c-inj', { ...time, title: T('c.inj'), unit: '%', yMax: 100, fmt: (v) => `${nf(v)} %` }],
   };
   charts = {};
   for (const [k, [id, o]] of Object.entries(defs)) { $(id).replaceChildren(); charts[k] = new LineChart($(id), o); }
 }
 
-const phaseCls = (ph) => (ph === 'normal' ? 'ph-normal' : ph === 'prerenal' ? 'ph-prerenal' : ph === 'repair' ? 'ph-repair' : 'ph-atn');
 
 function renderCharts() {
   const cfOn = ui.showCf && drugsEver;
   $('cf-legend').hidden = !cfOn;
-  const xMax = ui.horizonDays;
-  const every = Math.max(1, Math.ceil(hist.length / 700));
-  const thin = (h) => h.filter((_, i) => i % every === 0 || i === h.length - 1);
-  const H = thin(hist), C = thin(cfHist);
-  const mk = (h, f, cls) => h.map((s) => [s.t / 24, f(s), cls?.(s)]);
-  const S = (f, colour) => ({ pts: mk(H, f, colour), cls: 's-main' });
-  const CF = (f) => ({ pts: mk(C, f), cls: 's-cf', dashed: true });
-  const both = (f, colour) => (cfOn ? [CF(f), S(f, colour)] : [S(f, colour)]);
-  charts.map.update([S((s) => s.MAP)], xMax);
-  charts.gfr.update(both((s) => s.gfr, (s) => phaseCls(s.phase)), xMax);
-  charts.cr.update(both((s) => s.cr, (s) => `k-${s.stage}`), xMax);
-  charts.uo.update(both((s) => s.uo), xMax);
-  charts.fena.update(both((s) => s.fena), xMax);
-  charts.inj.update(both((s) => s.D * 100), xMax);
   // steady-state autoregulation curve for the current drugs/volume
   const curve = M.autoregulationCurve(params, 40, 150, 2);
   const series = [
@@ -566,21 +537,9 @@ function renderCharts() {
   charts.curve.valueEl.textContent = `${T('curve.gfr')} ${nf((now.gfr / GFR0) * 100)} %`;
 }
 
-function renderTable() {
-  const det = document.querySelector('.table-view');
-  if (!det.open) return;
-  const cfOn = drugsEver;
-  const rows = [];
-  for (let h = 0; h <= state.t + 1e-9; h += 6) { const r = hist.find((x) => x.t >= h - DT / 2); if (r) rows.push(r); }
-  if (rows[rows.length - 1] !== state) rows.push(state);
-  const cfAt = (t) => cfHist.find((c) => Math.abs(c.t - t) < DT / 2);
-  const th = T('th').filter((_, i) => i !== 3 || cfOn);
-  $('data-table').innerHTML = `<div class="table-wrap"><table><thead><tr>${th.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${
-    rows.map((s) => `<tr><td>${nf(s.t, 1)}</td><td>${nf(s.MAP)}</td><td>${nf(s.gfr)}</td>${cfOn ? `<td>${cfAt(s.t) ? nf(cfAt(s.t).gfr) : ''}</td>` : ''}<td>${nf(s.cr, 2)}</td><td>${nf(s.uo, 2)}</td><td>${nf(s.D * 100)}</td><td>${nf(s.fena, 2)}</td><td>${stageName(s.stage)}</td><td>${T(`phase.${s.phase}`)}</td></tr>`).join('')}</tbody></table></div>`;
-}
 
 // ---------------------------------------------------------------- render loop
-let lastUi = 0, lastTable = 0;
+let lastUi = 0;
 function render(force = false) {
   $('clock').textContent = T('clock', { h: nf(state.t, 1), d: Math.floor(state.t / 24) + 1 });
   drawSchematic(state);
@@ -588,7 +547,6 @@ function render(force = false) {
   if (force || now - lastUi > 150) {
     lastUi = now;
     renderCycle(state); renderTiles(state); renderIndices(state); renderCharts();
-    if (force || now - lastTable > 1000) { lastTable = now; renderTable(); }
   }
 }
 
@@ -602,7 +560,7 @@ function frame(ts) {
     while (acc >= DT && state.t < end - 1e-9) { stepOnce(); acc -= DT; render(); }
     if (state.t >= end - 1e-9) { acc = 0; setPlaying(false); addLog(state.t, () => T('log.end')); render(true); }
   }
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches || playing) animateParticles(dtSec);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches || playing) animateParticles(dtSec * 0.5); // half speed so students can follow
   requestAnimationFrame(frame);
 }
 
@@ -611,7 +569,6 @@ setupControls();
 buildSchematic();
 setupCharts();
 applyStaticText();
-document.querySelector('.table-view').addEventListener('toggle', renderTable);
 syncControls();
 reset();
 const qp = new URLSearchParams(location.search).get('preset');
